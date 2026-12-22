@@ -7,16 +7,30 @@
 //
 // Each accessory is a single static image (no animation frames, unlike
 // tama sprites), applied as a free-positioned overlay on a student's field
-// tama — see spriteCompositor.jsx's TamaComposite `accessory` prop for how
-// the stored {id, x, y} actually renders, and MyBagTab.jsx (TamadexToast.jsx)
+// tama — see spriteCompositor.jsx's TamaComposite `accessories` prop for how
+// each stored {id, x, y} actually renders, and MyBagTab.jsx (TamadexToast.jsx)
 // for the drag-to-position editor that produces x/y in the first place.
 //
 // Ownership/equip state lives on the student row (bag: number[] of owned
-// ids, equippedAccessory: {id, x, y} | null — see useClassroomStore.js's
-// buyAccessory/setEquippedAccessory) rather than here; this file is just
+// ids, equippedAccessories: up to MAX_EQUIPPED_ACCESSORIES {id, x, y},
+// drawn in order so later ones sit on top — see useClassroomStore.js's
+// buyAccessory/setEquippedAccessories) rather than here; this file is just
 // the static catalog, same role growthChart.json plays for tamas.
 
 export const ACCESSORY_PRICE = 50; // flat for now — a price-per-item field can be added later if wanted
+
+// How many accessories a student can wear at once (distinct items — the
+// same one can't be equipped twice).
+export const MAX_EQUIPPED_ACCESSORIES = 3;
+
+// The equipped_accessory column predates multiple slots: it used to hold a
+// single {id, x, y} (or null) and now holds an array of them. Reads accept
+// either shape, so old rows need no migration — they become a 1-item list
+// and are rewritten as an array the next time the student changes anything.
+export function normalizeEquippedAccessories(raw) {
+  if (raw == null) return [];
+  return Array.isArray(raw) ? raw : [raw];
+}
 
 export const ACCESSORIES = [
   { id: 879, name: 'Cake Crown' },

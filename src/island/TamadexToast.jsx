@@ -18,7 +18,9 @@
 // Clicking a reached early stage OR a collected adult sets it as the
 // student's display tama (the one shown roaming on the island field — see
 // growth.js's resolveDisplayTama). The current display tama is highlighted
-// yellow with a star, in whichever section it's actually in. Anything not
+// yellow with a sweeping sheen (sheen.css — the same mark equipped items,
+// frames and backgrounds get elsewhere in this file), in whichever section
+// it's actually in. Anything not
 // yet reached/collected isn't clickable — nothing to display.
 //
 // Gotchi Shop tab: its own secondary tab row — Accessories (see
@@ -30,13 +32,11 @@
 // (BACKGROUNDS in backgrounds.js — full scene images that REPLACE the
 // tile's default grass art outright, grouped into its own category
 // subheadings since it's a much bigger catalog than Frames). Buying
-// spends gotchiPts either way. Accessories go into the student's bag
-// unequipped (see useClassroomStore.js's buyAccessory) — equipping
-// happens in My Bag, since there's a position to choose. Frame colors/
-// backgrounds have no position to choose, so an owned one equips/
-// unequips right in Customization instead (see useClassroomStore.js's
-// buyFrameColor/setEquippedFrameColor and buyBackground/
-// setEquippedBackground).
+// spends gotchiPts either way, and everything goes into the student's bag
+// unequipped (see useClassroomStore.js's buyAccessory/buyFrameColor/
+// buyBackground). The shop only sells: a bought item gets a red BOUGHT
+// stamp (BoughtStamp) and isn't tappable, and nothing here shows what's
+// equipped — equipping, and the sheen that marks it, live in My Bag.
 //
 // (There used to be a third Customization subcategory here, "Overlays" —
 // small looping effects animated over the tile via TileOverlay.jsx, see
@@ -51,31 +51,39 @@
 // backgrounds ("Customizations" — see frameColors.js/backgrounds.js)
 // below it, all next to a single drag-anywhere frame (DragFrame) showing
 // the student's own field tama. On open the frame already shows
-// whatever's currently equipped (an accessory AND a frame color AND a
-// background, independently — none of the three are mutually exclusive),
-// so the student's current look is visible straight away without tapping
-// anything. Pick an accessory to preview it in the frame instead, with it
-// overlaid (see spriteCompositor.jsx's TamaComposite `accessory` prop) —
-// drag it where you want, then "Equip here" saves that exact position and
-// equips it (useClassroomStore.js's setEquippedAccessory), which is what
-// actually makes it show up on the island field. Frame colors/
+// whatever's currently equipped (up to 3 accessories AND a frame color AND
+// a background, independently — none are mutually exclusive), so the
+// student's current look is visible straight away without tapping
+// anything. Picking an unworn accessory equips it straight away, centered
+// on the tama (spriteData.js's centeredAccessoryPos), alongside
+// whatever's already worn (TamaComposite's `accessories` prop) — so a
+// student can put on several first and arrange them after. Saving to the
+// worn list (useClassroomStore.js's setEquippedAccessories) is what
+// actually makes it show up on the island field. With every slot full, an
+// unworn pick is just a preview until something comes off. Picking (or
+// dragging) a worn one selects it to move. A row of slot boxes under the
+// frame (WornSlots) shows what's in each of the 3 slots — tap one to
+// select it, or its ✕ to take it off. No save buttons: a worn item's
+// dragged spot saves on its own when it's dropped, and again (if still
+// unsaved) when the student moves on — picks or grabs another item, or
+// leaves the tab / closes the popup. Frame colors/
 // backgrounds have no position to choose, so tapping an owned one just
 // equips/unequips it immediately: a frame color draws as a border AROUND
 // the frame's red bounding box (see DragFrame's `frameColor` prop) — the
 // same treatment StudentGrid.jsx's real tile gets — and a background
 // replaces the frame's own backdrop image (DragFrame's `backgroundId`
-// prop, same tileBgStyleFor the real tile uses). Only one of each
-// (accessory, frame color, background) equipped at a time, by design —
-// simpler data model/rendering, easy to revisit later if multiple-at-once
-// turns out to be wanted.
+// prop, same tileBgStyleFor the real tile uses). Up to
+// MAX_EQUIPPED_ACCESSORIES accessories at once (students asked to stack
+// several); still only one frame color and one background.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import './sheen.css';
 import { allAdults, allBabiesAndToddlers, allSecrets, isCollectionComplete, findTamaName, resolveDisplayTama, visitedEarlyStageIds } from '../game/growth.js';
-import { ACCESSORIES, ACCESSORY_PRICE, accessorySpriteFile, findAccessory } from '../game/accessories.js';
+import { ACCESSORIES, ACCESSORY_PRICE, MAX_EQUIPPED_ACCESSORIES, accessorySpriteFile, findAccessory } from '../game/accessories.js';
 import { FRAME_COLORS, FRAME_COLOR_PRICE, findFrameColor } from '../game/frameColors.js';
 import { BACKGROUNDS, BACKGROUND_CATEGORIES, BACKGROUND_PRICE, backgroundImageUrl, findBackground } from '../game/backgrounds.js';
 import { TamaComposite } from '../game/spriteCompositor.jsx';
-import { spriteUrl } from '../game/spriteData.js';
+import { centeredAccessoryPos, spriteUrl } from '../game/spriteData.js';
 import { FRAME_FALLBACK_COLOR, tileBgStyleFor } from './tileAppearance.js';
 
 const CELL_SCALE = 1.5; // mini sprites are 32x32 native
@@ -105,7 +113,7 @@ export default function TamadexToast({
   student,
   onSelectDisplay,
   onBuyAccessory,
-  onSetEquippedAccessory,
+  onSetEquippedAccessories,
   onSetNickname,
   onBuyFrameColor,
   onSetEquippedFrameColor,
@@ -140,19 +148,12 @@ export default function TamadexToast({
           <div style={contentStyle}>
             {activeTab === 'tamadex' && <TamadexTab student={student} onSelectDisplay={onSelectDisplay} />}
             {activeTab === 'shop' && (
-              <ShopTab
-                student={student}
-                onBuyAccessory={onBuyAccessory}
-                onBuyFrameColor={onBuyFrameColor}
-                onSetEquippedFrameColor={onSetEquippedFrameColor}
-                onBuyBackground={onBuyBackground}
-                onSetEquippedBackground={onSetEquippedBackground}
-              />
+              <ShopTab student={student} onBuyAccessory={onBuyAccessory} onBuyFrameColor={onBuyFrameColor} onBuyBackground={onBuyBackground} />
             )}
             {activeTab === 'bag' && (
               <MyBagTab
                 student={student}
-                onSetEquippedAccessory={onSetEquippedAccessory}
+                onSetEquippedAccessories={onSetEquippedAccessories}
                 onSetNickname={onSetNickname}
                 onSetEquippedFrameColor={onSetEquippedFrameColor}
                 onSetEquippedBackground={onSetEquippedBackground}
@@ -233,16 +234,16 @@ function TamadexTab({ student, onSelectDisplay }) {
           return (
             <div
               key={t.tamaId}
+              className={isDisplayed ? 'tile-sheen' : undefined}
               role={got ? 'button' : undefined}
               style={{
                 ...cellStyle,
-                ...(isDisplayed ? cellSelectedStyle : null),
+                ...(isDisplayed ? cellSheenStyle : null),
                 cursor: got ? 'pointer' : 'default',
               }}
               title={got ? t.name : '???'}
               onClick={got ? () => onSelectDisplay(t.tamaId) : undefined}
             >
-              <div style={numStyle}>{isDisplayed && <span style={starStyle}>★</span>}</div>
               <div style={{ filter: got ? 'none' : 'brightness(0)', opacity: got ? 1 : 0.6 }}>
                 <TamaComposite tamaId={t.tamaId} variant="mini" frames={{ body: 0, eyes: 0, mouth: 0 }} scale={CELL_SCALE} />
               </div>
@@ -258,17 +259,17 @@ function TamadexTab({ student, onSelectDisplay }) {
           return (
             <div
               key={a.tamaId}
+              className={isDisplayed ? 'tile-sheen' : undefined}
               role={got ? 'button' : undefined}
               style={{
                 ...cellStyle,
-                ...(isDisplayed ? cellSelectedStyle : null),
+                ...(isDisplayed ? cellSheenStyle : null),
                 cursor: got ? 'pointer' : 'default',
               }}
               title={got ? findTamaName(a.tamaId) : '???'}
               onClick={got ? () => onSelectDisplay(a.tamaId) : undefined}
             >
               <div style={numStyle}>
-                {isDisplayed && <span style={starStyle}>★</span>}
                 {i + 1}
               </div>
               <div style={{ filter: got ? 'none' : 'brightness(0)', opacity: got ? 1 : 0.6 }}>
@@ -286,16 +287,16 @@ function TamadexTab({ student, onSelectDisplay }) {
           return (
             <div
               key={t.tamaId}
+              className={isDisplayed ? 'tile-sheen' : undefined}
               role={got ? 'button' : undefined}
               style={{
                 ...cellStyle,
-                ...(isDisplayed ? cellSelectedStyle : null),
+                ...(isDisplayed ? cellSheenStyle : null),
                 cursor: got ? 'pointer' : 'default',
               }}
               title={got ? t.name : '???'}
               onClick={got ? () => onSelectDisplay(t.tamaId) : undefined}
             >
-              <div style={numStyle}>{isDisplayed && <span style={starStyle}>★</span>}</div>
               <div style={{ filter: got ? 'none' : 'brightness(0)', opacity: got ? 1 : 0.6 }}>
                 <TamaComposite tamaId={t.tamaId} variant="mini" frames={{ body: 0, eyes: 0, mouth: 0 }} scale={CELL_SCALE} />
               </div>
@@ -312,14 +313,7 @@ const SHOP_CATEGORIES = [
   { id: 'customization', label: 'Customization' },
 ];
 
-function ShopTab({
-  student,
-  onBuyAccessory,
-  onBuyFrameColor,
-  onSetEquippedFrameColor,
-  onBuyBackground,
-  onSetEquippedBackground,
-}) {
+function ShopTab({ student, onBuyAccessory, onBuyFrameColor, onBuyBackground }) {
   const [category, setCategory] = useState('accessories');
   // The accessory id awaiting a Yes/No confirmation, or null — a click on
   // a buyable cell opens this instead of purchasing immediately.
@@ -353,26 +347,22 @@ function ShopTab({
                 role={!got ? 'button' : undefined}
                 style={{
                   ...cellStyle,
+                  ...(got ? boughtCellStyle : null),
                   cursor: got || !canAfford ? 'default' : 'pointer',
                   opacity: !got && !canAfford ? 0.5 : 1,
                 }}
-                title={got ? `${item.name} (owned)` : `${item.name} — ★${ACCESSORY_PRICE}`}
+                title={got ? `${item.name} (bought — it's in My Bag)` : `${item.name} — ★${ACCESSORY_PRICE}`}
                 onClick={!got && canAfford ? () => setConfirmAccessoryId(item.id) : undefined}
               >
-                <img src={spriteUrl(accessorySpriteFile(item.id))} alt="" style={itemIconStyle} />
-                <div style={priceStyle}>{got ? 'Owned' : `★${ACCESSORY_PRICE}`}</div>
+                <img src={spriteUrl(accessorySpriteFile(item.id))} alt="" style={{ ...itemIconStyle, ...(got ? boughtContentStyle : null) }} />
+                <div style={priceStyle}>{got ? 'In My Bag' : `★${ACCESSORY_PRICE}`}</div>
+                {got && <BoughtStamp />}
               </div>
             );
           })}
         </div>
       ) : (
-        <CustomizationTab
-          student={student}
-          onBuyFrameColor={onBuyFrameColor}
-          onSetEquippedFrameColor={onSetEquippedFrameColor}
-          onBuyBackground={onBuyBackground}
-          onSetEquippedBackground={onSetEquippedBackground}
-        />
+        <CustomizationTab student={student} onBuyFrameColor={onBuyFrameColor} onBuyBackground={onBuyBackground} />
       )}
       {confirmAccessory && (
         <BuyConfirmDialog
@@ -400,7 +390,47 @@ function ShopTab({
 // (A third catalog, "Overlays," used to sit between these two — disabled/
 // removed from this UI for now per request. See this file's header
 // comment.)
-function CustomizationTab({ student, onBuyFrameColor, onSetEquippedFrameColor, onBuyBackground, onSetEquippedBackground }) {
+// Red "BOUGHT" rubber stamp over a shop tile the student already owns —
+// tilted, double-bordered, like a SOLD stamp on a price tag. Decorative
+// only (pointer-events: none). `large` for the bigger background tiles.
+function BoughtStamp({ large = false }) {
+  return (
+    <div style={boughtStampWrapStyle}>
+      <div style={{ ...boughtStampStyle, ...(large ? boughtStampLargeStyle : null) }}>BOUGHT</div>
+    </div>
+  );
+}
+
+const boughtStampWrapStyle = {
+  position: 'absolute',
+  inset: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  pointerEvents: 'none',
+};
+
+const boughtStampStyle = {
+  transform: 'rotate(-15deg)',
+  color: '#ff4d4d',
+  border: '3px double #ff4d4d',
+  borderRadius: 4,
+  padding: '1px 4px',
+  fontSize: 9,
+  fontWeight: 'bold',
+  letterSpacing: 1,
+  background: 'rgba(26, 26, 46, 0.55)',
+  textShadow: '0 1px 1px rgba(0, 0, 0, 0.6)',
+  whiteSpace: 'nowrap',
+};
+
+const boughtStampLargeStyle = {
+  fontSize: 14,
+  padding: '2px 8px',
+  letterSpacing: 2,
+};
+
+function CustomizationTab({ student, onBuyFrameColor, onBuyBackground }) {
   const [confirmColorId, setConfirmColorId] = useState(null);
   const [confirmBackgroundId, setConfirmBackgroundId] = useState(null);
   const ownedColors = new Set(student.ownedFrameColors);
@@ -415,30 +445,28 @@ function CustomizationTab({ student, onBuyFrameColor, onSetEquippedFrameColor, o
           Bag's own "Customizations" area already uses for the same two
           catalogs. */}
       <div style={sectionLabelStyle}>Frames</div>
-      {/* No My Bag step like accessories get — there's nothing to
-          position for a solid border color, so an owned swatch
-          equips/unequips (toggle) right here instead. */}
       <div style={{ ...gridStyle, marginBottom: 16 }}>
         {FRAME_COLORS.map((c) => {
           const got = ownedColors.has(c.id);
-          const isEquipped = student.equippedFrameColor === c.id;
           const canAfford = student.gotchiPts >= FRAME_COLOR_PRICE;
           return (
             <div
               key={c.id}
-              role={got || canAfford ? 'button' : undefined}
+              role={!got && canAfford ? 'button' : undefined}
               style={{
                 ...cellStyle,
-                ...(isEquipped ? cellSelectedStyle : null),
-                cursor: got || canAfford ? 'pointer' : 'default',
+                ...(got ? boughtCellStyle : null),
+                cursor: !got && canAfford ? 'pointer' : 'default',
                 opacity: !got && !canAfford ? 0.5 : 1,
               }}
-              title={got ? (isEquipped ? `${c.name} (equipped)` : `${c.name} (owned — tap to equip)`) : `${c.name} — ★${FRAME_COLOR_PRICE}`}
-              onClick={got ? () => onSetEquippedFrameColor(isEquipped ? null : c.id) : canAfford ? () => setConfirmColorId(c.id) : undefined}
+              title={got ? `${c.name} (bought — it's in My Bag)` : `${c.name} — ★${FRAME_COLOR_PRICE}`}
+              onClick={!got && canAfford ? () => setConfirmColorId(c.id) : undefined}
             >
-              <div style={numStyle}>{isEquipped && <span style={starStyle}>★</span>}</div>
-              <FrameSwatch color={c.color} />
-              <div style={priceStyle}>{got ? (isEquipped ? 'Equipped' : 'Owned') : `★${FRAME_COLOR_PRICE}`}</div>
+              <div style={got ? boughtContentStyle : undefined}>
+                <FrameSwatch color={c.color} />
+              </div>
+              <div style={priceStyle}>{got ? 'In My Bag' : `★${FRAME_COLOR_PRICE}`}</div>
+              {got && <BoughtStamp />}
             </div>
           );
         })}
@@ -446,9 +474,7 @@ function CustomizationTab({ student, onBuyFrameColor, onSetEquippedFrameColor, o
       {/* Customization's second subcategory — see backgrounds.js. Grouped
           into its own mini-subheadings (spooky/rooms/outdoor) rather than
           one flat 41-item grid like Frames gets — that's a small catalog,
-          this one isn't. Same no-My-Bag-step reasoning as frames: nothing
-          to position for a full-tile background image, so an owned one
-          equips/unequips right here too. */}
+          this one isn't. */}
       <div style={sectionLabelStyle}>Backgrounds</div>
       {BACKGROUND_CATEGORIES.map((cat) => (
         <div key={cat.id}>
@@ -456,24 +482,25 @@ function CustomizationTab({ student, onBuyFrameColor, onSetEquippedFrameColor, o
           <div style={{ ...backgroundGridStyle, marginBottom: 16 }}>
             {BACKGROUNDS.filter((b) => b.category === cat.id).map((b) => {
               const got = ownedBackgrounds.has(b.id);
-              const isEquipped = student.equippedBackground === b.id;
               const canAfford = student.gotchiPts >= BACKGROUND_PRICE;
               return (
                 <div
                   key={b.id}
-                  role={got || canAfford ? 'button' : undefined}
+                  role={!got && canAfford ? 'button' : undefined}
                   style={{
                     ...cellStyle,
-                    ...(isEquipped ? cellSelectedStyle : null),
-                    cursor: got || canAfford ? 'pointer' : 'default',
+                    ...(got ? boughtCellStyle : null),
+                    cursor: !got && canAfford ? 'pointer' : 'default',
                     opacity: !got && !canAfford ? 0.5 : 1,
                   }}
-                  title={got ? (isEquipped ? `${b.name} (equipped)` : `${b.name} (owned — tap to equip)`) : `${b.name} — ★${BACKGROUND_PRICE}`}
-                  onClick={got ? () => onSetEquippedBackground(isEquipped ? null : b.id) : canAfford ? () => setConfirmBackgroundId(b.id) : undefined}
+                  title={got ? `${b.name} (bought — it's in My Bag)` : `${b.name} — ★${BACKGROUND_PRICE}`}
+                  onClick={!got && canAfford ? () => setConfirmBackgroundId(b.id) : undefined}
                 >
-                  <div style={numStyle}>{isEquipped && <span style={starStyle}>★</span>}</div>
-                  <BackgroundSwatch id={b.id} size={96} />
-                  <div style={priceStyle}>{got ? (isEquipped ? 'Equipped' : 'Owned') : `★${BACKGROUND_PRICE}`}</div>
+                  <div style={got ? boughtContentStyle : undefined}>
+                    <BackgroundSwatch id={b.id} size={96} />
+                  </div>
+                  <div style={priceStyle}>{got ? 'In My Bag' : `★${BACKGROUND_PRICE}`}</div>
+                  {got && <BoughtStamp large />}
                 </div>
               );
             })}
@@ -544,26 +571,79 @@ function BuyConfirmDialog({ name, price, balance, preview, onConfirm, onCancel }
   );
 }
 
-function MyBagTab({ student, onSetEquippedAccessory, onSetNickname, onSetEquippedFrameColor, onSetEquippedBackground }) {
-  const equipped = student.equippedAccessory;
+function MyBagTab({ student, onSetEquippedAccessories, onSetNickname, onSetEquippedFrameColor, onSetEquippedBackground }) {
+  const equipped = student.equippedAccessories;
   // Nothing pre-selected on open (no item highlighted in the grid, no
-  // Equip button), but the frame still shows what's equipped right now,
-  // at its saved spot, so the current look is visible without a tap.
-  // Dragging that equipped item in the frame selects it, same as tapping
-  // it in the grid would.
+  // Equip button), but the frame still shows everything worn right now,
+  // at its saved spots, so the current look is visible without a tap.
+  // Dragging a worn item in the frame selects it, same as tapping it in
+  // the grid would.
   const [selectedId, setSelectedId] = useState(null);
   const [pos, setPos] = useState({ x: 0, y: 0 });
-  const previewId = selectedId ?? equipped?.id ?? null;
-  const previewPos = selectedId != null ? pos : equipped ? { x: equipped.x, y: equipped.y } : pos;
+  const selectedWorn = equipped.find((a) => a.id === selectedId) ?? null;
+  const slotsFull = equipped.length >= MAX_EQUIPPED_ACCESSORIES;
 
-  function moveInFrame(nextPos) {
-    if (selectedId == null && equipped) setSelectedId(equipped.id);
+  // What the frame draws: every worn item, with the selected one at its
+  // in-progress drag position — plus the selected item on top if it isn't
+  // worn yet (only possible with every slot full — a preview only).
+  const previewItems = equipped.map((a) => (a.id === selectedId ? { ...a, ...pos } : a));
+  if (selectedId != null && !selectedWorn) previewItems.push({ id: selectedId, ...pos });
+
+  // The worn list with the selected item's in-progress drag spot written
+  // in — or `equipped` itself (same reference) when there's nothing unsaved.
+  function withSelectedSpot() {
+    if (!selectedWorn || (selectedWorn.x === pos.x && selectedWorn.y === pos.y)) return equipped;
+    return equipped.map((a) => (a.id === selectedId ? { id: a.id, ...pos } : a));
+  }
+
+  // Auto-save: moving on from a worn item keeps wherever it was dragged.
+  function saveUnsavedSpot() {
+    const next = withSelectedSpot();
+    if (next !== equipped) onSetEquippedAccessories(next);
+  }
+
+  // Leaving the tab or closing the popup unmounts this — save then too.
+  // A ref so the cleanup sees the latest state, not the first render's.
+  const saveUnsavedSpotRef = useRef(null);
+  useEffect(() => {
+    saveUnsavedSpotRef.current = saveUnsavedSpot;
+  });
+  useEffect(() => () => saveUnsavedSpotRef.current?.(), []);
+
+  // From the item grid / slot boxes. An unworn item is equipped right away,
+  // centered, if a slot is free. One write covers both that and the
+  // previous selection's unsaved spot — two separate writes would race,
+  // the second built from a list that doesn't have the first's change yet.
+  function selectItem(id) {
+    if (id === selectedId) return;
+    const base = withSelectedSpot();
+    const worn = base.find((a) => a.id === id);
+    let next = base;
+    let nextPos;
+    if (worn) {
+      nextPos = { x: worn.x, y: worn.y };
+    } else {
+      nextPos = centeredAccessoryPos(stage === 'egg' ? 'egg' : tamaId);
+      if (base.length < MAX_EQUIPPED_ACCESSORIES) next = [...base, { id, ...nextPos }];
+    }
+    if (next !== equipped) onSetEquippedAccessories(next);
+    setSelectedId(id);
     setPos(nextPos);
   }
 
-  function selectItem(id) {
-    setSelectedId(id);
-    setPos(equipped?.id === id ? { x: equipped.x, y: equipped.y } : { x: 0, y: 0 });
+  // From the frame: select whatever was grabbed, keeping it exactly where
+  // it's drawn (its in-progress spot if it's already selected).
+  function grabItem(item) {
+    if (item.id === selectedId) return;
+    saveUnsavedSpot();
+    setSelectedId(item.id);
+    setPos({ x: item.x, y: item.y });
+  }
+
+  // Keeps the selected item's unsaved spot when a DIFFERENT slot is removed.
+  function unequip(id) {
+    onSetEquippedAccessories(withSelectedSpot().filter((a) => a.id !== id));
+    if (id === selectedId) setSelectedId(null);
   }
 
   // Frame colors/backgrounds have no position to fine-tune, so there's no
@@ -593,17 +673,17 @@ function MyBagTab({ student, onSetEquippedAccessory, onSetNickname, onSetEquippe
             {student.bag.map((id) => {
               const item = findAccessory(id);
               if (!item) return null;
-              const isEquipped = equipped?.id === id;
+              const isEquipped = equipped.some((a) => a.id === id);
               const isSelected = selectedId === id;
               return (
                 <div
                   key={id}
+                  className={isEquipped ? 'tile-sheen' : undefined}
                   role="button"
-                  style={{ ...cellStyle, ...(isSelected ? cellSelectedStyle : null), cursor: 'pointer' }}
+                  style={{ ...cellStyle, ...(isEquipped ? cellSheenStyle : null), ...(isSelected ? cellSelectedStyle : null), cursor: 'pointer' }}
                   title={item.name}
                   onClick={() => selectItem(id)}
                 >
-                  <div style={numStyle}>{isEquipped && <span style={starStyle}>★</span>}</div>
                   <img src={spriteUrl(accessorySpriteFile(id))} alt="" style={itemIconStyle} />
                 </div>
               );
@@ -622,12 +702,12 @@ function MyBagTab({ student, onSetEquippedAccessory, onSetNickname, onSetEquippe
               return (
                 <div
                   key={id}
+                  className={isEquipped ? 'tile-sheen' : undefined}
                   role="button"
-                  style={{ ...cellStyle, ...(isEquipped ? cellSelectedStyle : null), cursor: 'pointer' }}
+                  style={{ ...cellStyle, ...(isEquipped ? cellSheenStyle : null), cursor: 'pointer' }}
                   title={isEquipped ? `${color.name} (equipped — tap to unequip)` : color.name}
                   onClick={() => toggleColor(id)}
                 >
-                  <div style={numStyle}>{isEquipped && <span style={starStyle}>★</span>}</div>
                   <FrameSwatch color={color.color} />
                 </div>
               );
@@ -646,12 +726,12 @@ function MyBagTab({ student, onSetEquippedAccessory, onSetNickname, onSetEquippe
               return (
                 <div
                   key={id}
+                  className={isEquipped ? 'tile-sheen' : undefined}
                   role="button"
-                  style={{ ...cellStyle, ...(isEquipped ? cellSelectedStyle : null), cursor: 'pointer' }}
+                  style={{ ...cellStyle, ...(isEquipped ? cellSheenStyle : null), cursor: 'pointer' }}
                   title={isEquipped ? `${bg.name} (equipped — tap to unequip)` : bg.name}
                   onClick={() => toggleBackground(id)}
                 >
-                  <div style={numStyle}>{isEquipped && <span style={starStyle}>★</span>}</div>
                   <BackgroundSwatch id={bg.id} size={64} />
                 </div>
               );
@@ -668,8 +748,8 @@ function MyBagTab({ student, onSetEquippedAccessory, onSetNickname, onSetEquippe
             <>
               Drag {selected.name} onto {student.name}&rsquo;s tama
             </>
-          ) : equipped && findAccessory(equipped.id) ? (
-            <>Wearing {findAccessory(equipped.id).name} — drag it, or pick another item</>
+          ) : equipped.length > 0 ? (
+            <>Wearing {equipped.length}/{MAX_EQUIPPED_ACCESSORIES} — drag one, or pick another item</>
           ) : (
             'Pick an item to position it'
           )}
@@ -677,25 +757,64 @@ function MyBagTab({ student, onSetEquippedAccessory, onSetNickname, onSetEquippe
         <DragFrame
           stage={stage}
           tamaId={tamaId}
-          accessoryId={previewId}
-          pos={previewPos}
-          onPosChange={moveInFrame}
+          items={previewItems}
+          onGrab={grabItem}
+          onPosChange={setPos}
+          onDrop={saveUnsavedSpot}
           frameColor={equippedColor?.color}
           backgroundId={student.equippedBackground}
         />
-        <div style={editorActionsStyle}>
-          {selected && (
-            <button style={primaryBtnStyle} onClick={() => onSetEquippedAccessory({ id: selectedId, x: pos.x, y: pos.y })}>
-              Equip here
-            </button>
-          )}
-          {equipped && (
-            <button style={secondaryBtnStyle} onClick={() => onSetEquippedAccessory(null)}>
-              Unequip
-            </button>
-          )}
-        </div>
+        <WornSlots equipped={equipped} selectedId={selectedId} onSelect={selectItem} onRemove={unequip} />
+        {selected && !selectedWorn && slotsFull && (
+          <div style={slotsFullStyle}>All {MAX_EQUIPPED_ACCESSORIES} slots are full — take one off with its ✕ first</div>
+        )}
       </div>
+    </div>
+  );
+}
+
+// One box per accessory slot (MAX_EQUIPPED_ACCESSORIES), under My Bag's
+// drag frame — what's worn in each, at a glance. Tapping a filled slot
+// selects that item (same as tapping it in the item grid); its ✕ unequips
+// it outright. Empty slots are placeholders so the limit is visible.
+function WornSlots({ equipped, selectedId, onSelect, onRemove }) {
+  const slots = Array.from({ length: MAX_EQUIPPED_ACCESSORIES }, (_, i) => equipped[i] ?? null);
+  return (
+    <div style={wornSlotsRowStyle}>
+      {slots.map((worn, i) => {
+        if (!worn) {
+          return (
+            <div key={`empty-${i}`} style={{ ...cellStyle, ...wornSlotStyle, ...wornSlotEmptyStyle }}>
+              <div style={numStyle}>Slot {i + 1}</div>
+              <div style={wornSlotEmptyLabelStyle}>Empty</div>
+            </div>
+          );
+        }
+        const item = findAccessory(worn.id);
+        return (
+          <div
+            key={worn.id}
+            role="button"
+            style={{ ...cellStyle, ...wornSlotStyle, ...(worn.id === selectedId ? cellSelectedStyle : null), cursor: 'pointer' }}
+            title={item?.name}
+            onClick={() => onSelect(worn.id)}
+          >
+            <div style={numStyle}>Slot {i + 1}</div>
+            <img src={spriteUrl(accessorySpriteFile(worn.id))} alt="" style={itemIconStyle} />
+            <div style={wornSlotNameStyle}>{item?.name}</div>
+            <button
+              style={wornSlotRemoveStyle}
+              title={`Take off ${item?.name ?? 'item'}`}
+              onClick={(e) => {
+                e.stopPropagation(); // don't also select the slot
+                onRemove(worn.id);
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -752,13 +871,26 @@ function NicknameEditor({ student, onSetNickname }) {
 // that bigger frame; a red rectangle drawn at the same offset marks
 // exactly where the tama's own bounding box is, so it's clear how far
 // "past the edge" any given drag actually is.
-function DragFrame({ stage, tamaId, accessoryId, pos, onPosChange, frameColor, backgroundId }) {
+function DragFrame({ stage, tamaId, items, onGrab, onPosChange, onDrop, frameColor, backgroundId }) {
   const dragRef = useRef(null); // {startClientX, startClientY, startPosX, startPosY} | null
   const isEgg = stage === 'egg';
 
+  // Grabbing any item selects it (onGrab — MyBagTab moves its in-progress
+  // pos to that item's spot) and drags from where it currently sits.
+  //
+  // Accessory art is a small drawing inside a mostly-transparent 64x64
+  // square, so the squares overlap well beyond the visible art — whichever
+  // is on top would otherwise catch every press inside its square, even on
+  // a see-through pixel right over another item. So the press goes to the
+  // topmost item with an OPAQUE pixel under the pointer (see
+  // accessoryAtPoint), and a press on nothing but transparency grabs nothing.
   function handlePointerDown(e) {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { startClientX: e.clientX, startClientY: e.clientY, startPosX: pos.x, startPosY: pos.y };
+    const id = accessoryAtPoint(e.clientX, e.clientY);
+    const item = id != null ? items.find((it) => it.id === id) : null;
+    if (!item) return;
+    e.currentTarget.setPointerCapture(e.pointerId); // move/up handlers are shared, so capturing on whichever img was pressed is fine
+    onGrab(item);
+    dragRef.current = { startClientX: e.clientX, startClientY: e.clientY, startPosX: item.x, startPosY: item.y };
   }
   function handlePointerMove(e) {
     if (!dragRef.current) return;
@@ -767,7 +899,9 @@ function DragFrame({ stage, tamaId, accessoryId, pos, onPosChange, frameColor, b
     onPosChange({ x: Math.round(dragRef.current.startPosX + dx), y: Math.round(dragRef.current.startPosY + dy) });
   }
   function handlePointerUp() {
+    if (!dragRef.current) return;
     dragRef.current = null;
+    onDrop();
   }
 
   // Previewing a frame color (see frameColors.js) puts it around the
@@ -792,25 +926,45 @@ function DragFrame({ stage, tamaId, accessoryId, pos, onPosChange, frameColor, b
           variant="base"
           frames={{ body: 0, eyes: 0, mouth: 0 }}
           scale={EDITOR_SCALE}
-          // The tama itself always renders — nothing to drag until an
-          // item's actually picked, so the accessory overlay (and its
-          // handlers) is only attached once accessoryId is set.
-          accessory={
-            accessoryId != null
-              ? {
-                  id: accessoryId,
-                  x: pos.x,
-                  y: pos.y,
-                  onPointerDown: handlePointerDown,
-                  onPointerMove: handlePointerMove,
-                  onPointerUp: handlePointerUp,
-                }
-              : undefined
-          }
+          // Every worn item plus any unworn preview, each draggable.
+          accessories={items.map((item) => ({
+            ...item,
+            onPointerDown: handlePointerDown,
+            onPointerMove: handlePointerMove,
+            onPointerUp: handlePointerUp,
+          }))}
         />
       </div>
     </div>
   );
+}
+
+// The id of the topmost accessory <img> (TamaComposite's data-accessory-id)
+// with a non-transparent pixel at this screen point, or null. Each sprite's
+// alpha is read once from an offscreen canvas and cached — sprites are
+// same-origin, so the canvas isn't tainted.
+const alphaCache = new Map(); // img src -> {width, height, data}
+function accessoryAtPoint(clientX, clientY) {
+  for (const el of document.elementsFromPoint(clientX, clientY)) {
+    const id = el.dataset?.accessoryId;
+    if (id == null || !el.complete || !el.naturalWidth) continue;
+    let alpha = alphaCache.get(el.src);
+    if (!alpha) {
+      const canvas = document.createElement('canvas');
+      canvas.width = el.naturalWidth;
+      canvas.height = el.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(el, 0, 0);
+      alpha = { width: canvas.width, height: canvas.height, data: ctx.getImageData(0, 0, canvas.width, canvas.height).data };
+      alphaCache.set(el.src, alpha);
+    }
+    const rect = el.getBoundingClientRect();
+    const px = Math.floor(((clientX - rect.left) / rect.width) * alpha.width);
+    const py = Math.floor(((clientY - rect.top) / rect.height) * alpha.height);
+    if (px < 0 || py < 0 || px >= alpha.width || py >= alpha.height) continue;
+    if (alpha.data[(py * alpha.width + px) * 4 + 3] > 0) return Number(id);
+  }
+  return null;
 }
 
 const backdropStyle = {
@@ -1025,6 +1179,14 @@ const cellStyle = {
   padding: 4,
 };
 
+// In use (the displayed tama, an equipped item/frame/background) — a thin
+// yellow border to match the yellow sheen (sheen.css) these tiles also get.
+const cellSheenStyle = {
+  border: '1px solid #ffe066',
+};
+
+// Picked for editing in My Bag (heavier than cellSheenStyle, so the item
+// being dragged stands out from the others that are merely worn).
 const cellSelectedStyle = {
   border: '1px solid #ffe066',
   background: 'rgba(255, 224, 102, 0.1)',
@@ -1039,10 +1201,6 @@ const numStyle = {
   gap: 2,
 };
 
-const starStyle = {
-  color: '#ffe066',
-  fontSize: 9,
-};
 
 const coinBalanceStyle = {
   fontSize: 12,
@@ -1079,9 +1237,75 @@ const itemIconStyle = {
 };
 
 
+// Shop: a bought item's tile — positioned so BoughtStamp can sit over it.
+const boughtCellStyle = {
+  position: 'relative',
+};
+
+// Shop: fades a bought item's art behind its BoughtStamp.
+const boughtContentStyle = {
+  opacity: 0.4,
+};
+
 const priceStyle = {
   fontSize: 8,
   color: '#ffe066',
+};
+
+const wornSlotsRowStyle = {
+  display: 'grid',
+  gridTemplateColumns: `repeat(${MAX_EQUIPPED_ACCESSORIES}, 1fr)`,
+  gap: 6,
+  marginTop: 8,
+};
+
+const wornSlotStyle = {
+  position: 'relative',
+  minHeight: 64,
+  justifyContent: 'center',
+};
+
+const wornSlotEmptyStyle = {
+  borderStyle: 'dashed',
+  background: 'transparent',
+};
+
+const wornSlotEmptyLabelStyle = {
+  fontSize: 9,
+  color: '#50507a',
+};
+
+const wornSlotNameStyle = {
+  fontSize: 8,
+  color: '#c8c8e0',
+  textAlign: 'center',
+  maxWidth: '100%',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+const wornSlotRemoveStyle = {
+  position: 'absolute',
+  top: 2,
+  right: 2,
+  width: 16,
+  height: 16,
+  padding: 0,
+  fontSize: 9,
+  lineHeight: '16px',
+  color: '#ff8a8a',
+  background: '#1a1a2e',
+  border: '1px solid #4a4a7a',
+  borderRadius: 8,
+  cursor: 'pointer',
+};
+
+const slotsFullStyle = {
+  marginTop: 8,
+  fontSize: 10,
+  color: '#c8c8e0',
+  lineHeight: 1.4,
 };
 
 const editorActionsStyle = {

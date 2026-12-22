@@ -38,6 +38,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
 import { newStudentProgress, applyPointsToGrowth, advanceGrowth, isCollectionComplete, POINTS_PER_GROWTH } from '../game/growth.js';
+import { normalizeEquippedAccessories } from '../game/accessories.js';
 
 function rowToStudent(row) {
   return {
@@ -54,7 +55,7 @@ function rowToStudent(row) {
     // handles once converted back.
     displayTamaId: row.display_tama_id === 'current' ? 'current' : Number(row.display_tama_id),
     bag: row.bag ?? [], // owned accessory ids — see src/game/accessories.js
-    equippedAccessory: row.equipped_accessory ?? null, // {id, x, y} | null
+    equippedAccessories: normalizeEquippedAccessories(row.equipped_accessory), // [{id, x, y}], up to 3 — see accessories.js
     nickname: row.nickname ?? null, // shown above the field tama instead of `name` when set — see IslandView.jsx's NameTag
     ownedFrameColors: row.owned_frame_colors ?? [], // owned frame color ids — see src/game/frameColors.js
     equippedFrameColor: row.equipped_frame_color ?? null, // colors the roster tile's border — see StudentGrid.jsx
@@ -452,17 +453,17 @@ export function useClassroomStore(session) {
     }
   }
 
-  // Equips (or, with null, unequips) one owned accessory — see My Bag's
-  // positioning editor for where {id, x, y} comes from. Only ONE
-  // accessory can be equipped at a time by design (see TamadexToast.jsx's
-  // file header).
-  async function setEquippedAccessory(studentId, equippedAccessory) {
+  // Replaces a student's whole equipped-accessory list ([{id, x, y}], up
+  // to MAX_EQUIPPED_ACCESSORIES — see accessories.js) — My Bag's
+  // positioning editor builds the new list (add / move / remove one) and
+  // hands it over whole.
+  async function setEquippedAccessories(studentId, equippedAccessories) {
     const prev = students.find((s) => s.id === studentId);
-    patchStudent(setStudents, studentId, { equippedAccessory });
-    const { error: err } = await supabase.from('students').update({ equipped_accessory: equippedAccessory }).eq('id', studentId);
+    patchStudent(setStudents, studentId, { equippedAccessories });
+    const { error: err } = await supabase.from('students').update({ equipped_accessory: equippedAccessories }).eq('id', studentId);
     if (err) {
       setError(err.message);
-      if (prev) patchStudent(setStudents, studentId, { equippedAccessory: prev.equippedAccessory });
+      if (prev) patchStudent(setStudents, studentId, { equippedAccessories: prev.equippedAccessories });
     }
   }
 
@@ -504,7 +505,7 @@ export function useClassroomStore(session) {
   // Equips (or, with null, unequips) one owned frame color — unlike
   // accessories there's no position to save, just the id (nothing to
   // drag a solid color border onto). Only ONE equipped at a time, same
-  // reasoning as setEquippedAccessory.
+  // reasoning as setEquippedAccessories.
   async function setEquippedFrameColor(studentId, colorId) {
     const prev = students.find((s) => s.id === studentId);
     patchStudent(setStudents, studentId, { equippedFrameColor: colorId });
@@ -642,7 +643,7 @@ export function useClassroomStore(session) {
     distributeClass,
     setDisplayTama,
     buyAccessory,
-    setEquippedAccessory,
+    setEquippedAccessories,
     setNickname,
     buyFrameColor,
     setEquippedFrameColor,

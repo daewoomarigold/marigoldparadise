@@ -9,7 +9,7 @@
 // Ownership/equip state lives on the student row (ownedFrameColors:
 // string[] of owned ids, equippedFrameColor: string | null — see
 // useClassroomStore.js's buyFrameColor/setEquippedFrameColor), same
-// pattern accessories.js's bag/equippedAccessory already established.
+// pattern accessories.js's bag/equippedAccessories already established.
 // Only one equipped at a time, same reasoning as accessories: simpler
 // data model/rendering, easy to revisit if that ever needs to change.
 

@@ -1,0 +1,48 @@
+/* Selection sheen — a soft diagonal band of warm yellow light (the app's
+   #ffe066 accent) that flicks across a tile, pauses, and repeats. Marks
+   "this is the one in use" (the displayed tama, an equipped item/frame/
+   background) in TamadexToast.jsx, replacing the old little ★ marker;
+   paired with a thin yellow border (TamadexToast's cellSheenStyle). Add
+   `tile-sheen` to the tile itself; the band is its ::after, so no extra
+   markup. */
+
+.tile-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.tile-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 224, 102, 0.15) 44%,
+    rgba(255, 240, 170, 0.6) 50%,
+    rgba(255, 224, 102, 0.15) 56%,
+    transparent 65%
+  );
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  animation: tile-sheen-sweep 2.8s ease-in-out infinite;
+}
+
+/* The sweep takes the first ~30% of each loop; the band sits off-tile for
+   the rest, which is the pause between flicks. */
+@keyframes tile-sheen-sweep {
+  0% {
+    background-position: 100% 0;
+  }
+  30%,
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-sheen::after {
+    animation: none;
+  }
+}

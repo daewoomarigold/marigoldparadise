@@ -3,12 +3,8 @@
 // Kept in one place so the two never drift apart. See spriteData.js for
 // the geometry/lookup data and pure helper functions these build on.
 
-import { spriteUrl, VARIANT_INFO, getTamaEntity, getSpriteFiles, getBibleOffsets } from './spriteData.js';
+import { spriteUrl, VARIANT_INFO, getTamaEntity, getSpriteFiles, getBibleOffsets, faceAnchorFor, ACCESSORY_NATIVE_SIZE } from './spriteData.js';
 import { accessorySpriteFile } from './accessories.js';
-
-// Every accessories.js sprite is a native 64x64 (base-resolution) static
-// image, regardless of what variant/scale the tama itself renders at.
-const ACCESSORY_NATIVE_SIZE = 64;
 
 // Renders one horizontal slice of a sprite sheet, scaled up and pixelated.
 // offsetX/offsetY nudge a smaller eyes/mouth strip to sit at the right spot
@@ -52,9 +48,10 @@ export function Cropped({ file, frameWidth, sheetHeight, frameIndex, offsetX = 0
 // faceOffsetX/Y (see resolveAnimState in spriteData.js) for the walk
 // cycle's lean-compensation and step up-shift. Not applied to body.
 //
-// accessory ({id, x, y, onPointerDown?, onPointerMove?, onPointerUp?},
-// optional — see accessories.js/useClassroomStore.js's equippedAccessory)
-// draws one more image on top of everything else, anchored to the SAME
+// accessories ([{id, x, y, onPointerDown?, onPointerMove?, onPointerUp?}],
+// optional — see accessories.js/useClassroomStore.js's equippedAccessories)
+// draws one more image per entry on top of everything else (in array
+// order, so later entries sit on top), each anchored to the SAME
 // per-frame face position eyes/mouth already track (bible offset +
 // faceOffset — see offsetFor below) rather than the body canvas's fixed
 // origin: x/y are a base-resolution pixel offset from THAT anchor, not
@@ -82,7 +79,7 @@ export function Cropped({ file, frameWidth, sheetHeight, frameIndex, offsetX = 0
 // EXACT same component/formula (passing handlers, no faceOffset — a
 // static preview frame) instead of duplicating the positioning math in a
 // second place that could drift out of sync with this one.
-export function TamaComposite({ tamaId, variant, frames, scale, mirrored = false, faceOffset, accessory }) {
+export function TamaComposite({ tamaId, variant, frames, scale, mirrored = false, faceOffset, accessories }) {
   const entity = getTamaEntity(tamaId);
   if (!entity) return null;
   const info = VARIANT_INFO[variant];
@@ -98,7 +95,7 @@ export function TamaComposite({ tamaId, variant, frames, scale, mirrored = false
     return { x: base.x + faceOffset.x, y: base.y + faceOffset.y };
   }
 
-  const faceAnchor = offsetFor('eyes'); // this frame's actual head position — same data the eyes layer itself renders at
+  const faceAnchor = faceAnchorFor(entity, variant, faceOffset); // this frame's actual head position — same data the eyes layer itself renders at
 
   return (
     <div
@@ -124,8 +121,10 @@ export function TamaComposite({ tamaId, variant, frames, scale, mirrored = false
           />
         );
       })}
-      {accessory && (
+      {accessories?.map((accessory) => (
         <img
+          key={accessory.id}
+          data-accessory-id={accessory.id} // lets the My Bag editor tell stacked accessories apart under the pointer
           src={spriteUrl(accessorySpriteFile(accessory.id))}
           alt=""
           // Without this, a mouse drag in the My Bag editor turns into the
@@ -147,7 +146,7 @@ export function TamaComposite({ tamaId, variant, frames, scale, mirrored = false
             touchAction: accessory.onPointerDown ? 'none' : undefined,
           }}
         />
-      )}
+      ))}
     </div>
   );
 }

@@ -550,7 +550,7 @@ export default function IslandView() {
                 scale={SCALE}
                 mirrored={roamer.facingRight}
                 faceOffset={faceOffset}
-                accessory={s.equippedAccessory}
+                accessories={s.equippedAccessories}
               />
               <NameTag name={s.nickname || s.name} />
             </div>
@@ -568,7 +568,7 @@ export default function IslandView() {
           student={selectedStudent}
           onSelectDisplay={(tamaId) => store.setDisplayTama(selectedStudent.id, tamaId)}
           onBuyAccessory={(accessoryId, price) => store.buyAccessory(selectedStudent, accessoryId, price)}
-          onSetEquippedAccessory={(equipped) => store.setEquippedAccessory(selectedStudent.id, equipped)}
+          onSetEquippedAccessories={(equipped) => store.setEquippedAccessories(selectedStudent.id, equipped)}
           onSetNickname={(nickname) => store.setNickname(selectedStudent.id, nickname)}
           onBuyFrameColor={(colorId, price) => store.buyFrameColor(selectedStudent, colorId, price)}
           onSetEquippedFrameColor={(colorId) => store.setEquippedFrameColor(selectedStudent.id, colorId)}
