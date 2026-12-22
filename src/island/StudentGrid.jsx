@@ -21,6 +21,13 @@
 // mid-toddler can proudly display a finished adult on the island while
 // this tile still tracks the toddler actually growing.
 //
+// The exception: once a student is retired (every tama collected — see
+// growth.js's isCollectionComplete) there's nothing growing left to track,
+// so the tile shows their display tama too. Only the resting sprite
+// switches — the job queue below still keys off growth.currentTama, so the
+// final reveal plays honestly and changing the display pick later just
+// swaps the sprite, no evolution sequence.
+//
 // Tapping a tile opens the tamadex toast (see TamadexToast.jsx), where a
 // student can change their display tama; a future item shop could pop
 // out from here too.
@@ -92,7 +99,7 @@
 // from student.growth/gotchiPts directly.
 
 import { memo, useEffect, useRef, useState } from 'react';
-import { isCollectionComplete, meterFraction, POINTS_PER_GROWTH } from '../game/growth.js';
+import { isCollectionComplete, meterFraction, resolveDisplayTama, POINTS_PER_GROWTH } from '../game/growth.js';
 import { resolveAnimState, spriteUrl } from '../game/spriteData.js';
 import { TamaComposite } from '../game/spriteCompositor.jsx';
 import { playAddPoint } from '../sound.js';
@@ -231,6 +238,9 @@ const StudentTile = memo(function StudentTile({ student, onSelectStudent }) {
   const fraction = meterFraction(growth, student.lifetimePts ?? student.gotchiPts);
   const { stage, tamaId } = growth.currentTama; // deliberately the growing tama, not the display tama — see file header
   const isEgg = stage === 'egg';
+  // Resting sprite only (never egg — a retired student's currentTama is an
+  // adult); see the retired exception in the file header.
+  const restingTamaId = isCollectionComplete(growth) ? resolveDisplayTama(student).tamaId : tamaId;
 
   // --- Job queue: coin rain / meter / evolution ---------------------------
   // See the file header for the full picture. `evo` (the sprite overlay)
@@ -336,7 +346,7 @@ const StudentTile = memo(function StudentTile({ student, onSelectStudent }) {
   // already reflect a LATER job's result.
   const showing = evo
     ? evoSpriteFor(evo)
-    : { tamaId: isEgg ? 'egg' : tamaId, frames: normalFrames, mirrored: normalMirrored, faceOffset: normalFaceOffset, shakeX: 0, walkX: 0 };
+    : { tamaId: isEgg ? 'egg' : restingTamaId, frames: normalFrames, mirrored: normalMirrored, faceOffset: normalFaceOffset, shakeX: 0, walkX: 0 };
 
   // Full opacity through both flashIn and the flashHold beat (the "swap
   // happens while fully white" moment — see evoSpriteFor); only flashOut
