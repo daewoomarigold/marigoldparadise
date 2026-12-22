@@ -92,7 +92,7 @@
 // from student.growth/gotchiPts directly.
 
 import { memo, useEffect, useRef, useState } from 'react';
-import { meterFraction, POINTS_PER_GROWTH } from '../game/growth.js';
+import { isCollectionComplete, meterFraction, POINTS_PER_GROWTH } from '../game/growth.js';
 import { resolveAnimState, spriteUrl } from '../game/spriteData.js';
 import { TamaComposite } from '../game/spriteCompositor.jsx';
 import { playAddPoint } from '../sound.js';
@@ -421,15 +421,23 @@ const StudentTile = memo(function StudentTile({ student, onSelectStudent }) {
           </div>
         )}
       </div>
-      <div style={meterTrackStyle} title={`${Math.round(fraction * POINTS_PER_GROWTH)}/${POINTS_PER_GROWTH} pts to next stage`}>
-        <div
-          style={{
-            ...meterFillStyle,
-            width: `${meterDisplay.fraction * 100}%`,
-            ...(meterDisplay.instant ? { transition: 'none' } : null),
-          }}
-        />
-      </div>
+      {isCollectionComplete(growth) ? (
+        // Retired — every tama collected, growth stopped (see growth.js's
+        // isCollectionComplete), so there's no next stage to meter toward.
+        <div style={completeStyle} title="Every tama collected!">
+          ★ Complete!
+        </div>
+      ) : (
+        <div style={meterTrackStyle} title={`${Math.round(fraction * POINTS_PER_GROWTH)}/${POINTS_PER_GROWTH} pts to next stage`}>
+          <div
+            style={{
+              ...meterFillStyle,
+              width: `${meterDisplay.fraction * 100}%`,
+              ...(meterDisplay.instant ? { transition: 'none' } : null),
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 });
@@ -811,6 +819,13 @@ const meterTrackStyle = {
   border: '1px solid #2e2e4e',
   borderRadius: 3,
   overflow: 'hidden',
+};
+
+const completeStyle = {
+  fontSize: 8,
+  lineHeight: '7px',
+  color: '#ffe066',
+  textShadow: '0 1px 2px rgba(0, 0, 0, 0.8)',
 };
 
 const meterFillStyle = {

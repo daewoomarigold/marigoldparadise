@@ -31,7 +31,7 @@
 
 import { useRef, useState } from 'react';
 import './teacher.css';
-import { newStudentProgress, meterFraction, findTamaName, allBabiesAndToddlers, allSecrets, visitedEarlyStageIds, POINTS_PER_GROWTH } from '../game/growth.js';
+import { newStudentProgress, meterFraction, findTamaName, allBabiesAndToddlers, allSecrets, isCollectionComplete, visitedEarlyStageIds, POINTS_PER_GROWTH } from '../game/growth.js';
 import { spriteUrl } from '../game/spriteData.js';
 import { playAddPoint } from '../sound.js';
 import { useAuth } from '../auth/useAuth.js';
@@ -721,6 +721,19 @@ function StudentCard({ student: s, onOpenDetails, onNudge }) {
   );
 }
 
+// The growth meter, or a "Complete!" label once the student has retired
+// (every tama collected — see growth.js's isCollectionComplete).
+function GrowthMeter({ growth, fraction }) {
+  if (isCollectionComplete(growth)) {
+    return <div className="teacher-growth-complete">★ Collection complete</div>;
+  }
+  return (
+    <div className="teacher-growth-meter" title={`${Math.round(fraction * POINTS_PER_GROWTH)}/${POINTS_PER_GROWTH} pts to next stage`}>
+      <div className="teacher-growth-meter-fill" style={{ width: `${fraction * 100}%` }} />
+    </div>
+  );
+}
+
 // The one-line version of GrowthStatus shown on each card (stage/name +
 // meter) — everything else (display tama, picker) lives in the details modal.
 function CompactGrowth({ student }) {
@@ -732,9 +745,7 @@ function CompactGrowth({ student }) {
       <div className="teacher-growth-label">
         {stage} · {name}
       </div>
-      <div className="teacher-growth-meter" title={`${Math.round(fraction * POINTS_PER_GROWTH)}/${POINTS_PER_GROWTH} pts to next stage`}>
-        <div className="teacher-growth-meter-fill" style={{ width: `${fraction * 100}%` }} />
-      </div>
+      <GrowthMeter growth={growth} fraction={fraction} />
     </div>
   );
 }
@@ -756,9 +767,7 @@ function GrowthStatus({ student, onSetDisplayTama }) {
       <div className="teacher-growth-label">
         {stage} · {name}
       </div>
-      <div className="teacher-growth-meter" title={`${Math.round(fraction * POINTS_PER_GROWTH)}/${POINTS_PER_GROWTH} pts to next stage`}>
-        <div className="teacher-growth-meter-fill" style={{ width: `${fraction * 100}%` }} />
-      </div>
+      <GrowthMeter growth={growth} fraction={fraction} />
       <div className="teacher-display-tama">Current Display Tama: {displayName}</div>
       <select
         className="teacher-display-tama-select"

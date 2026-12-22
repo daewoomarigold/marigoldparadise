@@ -70,7 +70,7 @@
 // turns out to be wanted.
 
 import { useRef, useState } from 'react';
-import { allAdults, allBabiesAndToddlers, allSecrets, findTamaName, resolveDisplayTama, visitedEarlyStageIds } from '../game/growth.js';
+import { allAdults, allBabiesAndToddlers, allSecrets, isCollectionComplete, findTamaName, resolveDisplayTama, visitedEarlyStageIds } from '../game/growth.js';
 import { ACCESSORIES, ACCESSORY_PRICE, accessorySpriteFile, findAccessory } from '../game/accessories.js';
 import { FRAME_COLORS, FRAME_COLOR_PRICE, findFrameColor } from '../game/frameColors.js';
 import { BACKGROUNDS, BACKGROUND_CATEGORIES, BACKGROUND_PRICE, backgroundImageUrl, findBackground } from '../game/backgrounds.js';
@@ -219,6 +219,12 @@ function TamadexTab({ student, onSelectDisplay }) {
       <div style={countStyle}>
         {collectedCount}/{adults.length} adults · {secretCount}/{secrets.length} secrets collected
       </div>
+      {isCollectionComplete(student.growth) && (
+        <div style={completeBannerStyle}>
+          <div style={{ fontSize: 13, marginBottom: 2 }}>★ Collection complete! ★</div>
+          <div style={{ fontSize: 10, color: '#c8c8e0' }}>Every tama found. Tap any one below to show it on the island.</div>
+        </div>
+      )}
       <div style={sectionLabelStyle}>Baby &amp; toddler forms</div>
       <div style={{ ...gridStyle, marginBottom: 14 }}>
         {earlyStages.map((t) => {
@@ -919,6 +925,16 @@ const countStyle = {
   fontSize: 12,
   color: '#ffe066',
   marginBottom: 10,
+};
+
+const completeBannerStyle = {
+  color: '#ffe066',
+  background: 'rgba(255, 224, 102, 0.08)',
+  border: '1px solid rgba(255, 224, 102, 0.4)',
+  borderRadius: 6,
+  padding: '8px 10px',
+  marginBottom: 12,
+  textAlign: 'center',
 };
 
 const sectionLabelStyle = {

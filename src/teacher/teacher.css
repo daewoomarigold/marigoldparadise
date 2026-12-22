@@ -535,6 +535,11 @@
   border-radius: 3px;
   overflow: hidden;
 }
+.teacher-growth-complete {
+  font-size: 9px;
+  line-height: 8px;
+  color: var(--yellow);
+}
 .teacher-growth-meter-fill {
   height: 100%;
   background: var(--cyan);

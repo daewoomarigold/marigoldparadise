@@ -116,6 +116,18 @@ export function allAdults() {
   return adults;
 }
 
+// True once a student has every adult AND every secret in their tamadex —
+// "retired": growth stops for good (advanceGrowth leaves the last-raised
+// adult in place, applyPointsToGrowth stops consuming points so the meter
+// doesn't keep cycling for nothing), and the UI swaps the meter for a
+// "Complete!" label. Points still accrue as gotchiPts currency for the
+// shop. A placeholder endgame until a bigger post-collection design
+// replaces it.
+export function isCollectionComplete(progress) {
+  const have = new Set(progress.tamadex);
+  return allAdults().every((a) => have.has(a.tamaId)) && allSecrets().every((t) => have.has(t.tamaId));
+}
+
 // The 3 biome secrets (one per toddler), in biome order — a separate
 // tamadex section from allAdults' numbered grid. Gated the same way:
 // a secret is in growth.tamadex once the student has actually raised it.
@@ -216,6 +228,8 @@ export function advanceGrowth(progress) {
   const pendingSecrets = progress.pendingSecrets ?? []; // ditto
 
   if (stage === 'adult') {
+    // Retired — nothing left to collect, so the last-raised tama stays put.
+    if (isCollectionComplete(progress)) return progress;
     // Completed — this life is done and stays in tamadex; a new cycle
     // starts from an egg, not straight back to baby.
     return { ...progress, currentTama: startEgg() };
@@ -351,7 +365,7 @@ export function advanceGrowth(progress) {
 export function applyPointsToGrowth(progress, lifetimePts) {
   let next = progress;
   const reachedAdultTamaIds = [];
-  while (lifetimePts - next.growthConsumedPts >= POINTS_PER_GROWTH) {
+  while (lifetimePts - next.growthConsumedPts >= POINTS_PER_GROWTH && !isCollectionComplete(next)) {
     next = { ...advanceGrowth(next), growthConsumedPts: next.growthConsumedPts + POINTS_PER_GROWTH };
     if (next.currentTama.stage === 'adult') reachedAdultTamaIds.push(next.currentTama.tamaId);
   }

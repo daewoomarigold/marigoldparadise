@@ -37,7 +37,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient.js';
-import { newStudentProgress, applyPointsToGrowth, advanceGrowth, POINTS_PER_GROWTH } from '../game/growth.js';
+import { newStudentProgress, applyPointsToGrowth, advanceGrowth, isCollectionComplete, POINTS_PER_GROWTH } from '../game/growth.js';
 
 function rowToStudent(row) {
   return {
@@ -130,10 +130,11 @@ async function distributeOneStudent(student) {
   // just walked one iteration at a time here instead of all at once.
   const fullSteps = Math.floor((targetLifetimePts - growth.growthConsumedPts) / POINTS_PER_GROWTH);
 
-  if (fullSteps <= 0) {
+  if (fullSteps <= 0 || isCollectionComplete(growth)) {
     // No growth threshold crossed — a single plain write (also covers a
     // pure deduction: earnedDelta clamps to 0, so lifetimePts and growth
-    // never move, only gotchiPts drops).
+    // never move, only gotchiPts drops — and a retired student, whose
+    // points only go to currency now; see growth.js's isCollectionComplete).
     const { error: err } = await supabase
       .from('students')
       .update({
@@ -153,8 +154,10 @@ async function distributeOneStudent(student) {
   let runningLifetimePts = priorLifetimePts;
 
   for (let i = 0; i < fullSteps; i++) {
-    const isLast = i === fullSteps - 1;
     growth = { ...advanceGrowth(growth), growthConsumedPts: growth.growthConsumedPts + POINTS_PER_GROWTH };
+    // Raising the very last collectible retires the student — no further
+    // steps, so this write carries the rest of the points.
+    const isLast = i === fullSteps - 1 || isCollectionComplete(growth);
     runningGotchiPts = isLast ? targetGotchiPts : runningGotchiPts + perStepGotchi;
     runningLifetimePts = isLast ? targetLifetimePts : runningLifetimePts + perStepGotchi;
     if (stillAutoFollowing && growth.currentTama.stage === 'adult') displayTamaId = growth.currentTama.tamaId;
@@ -173,7 +176,8 @@ async function distributeOneStudent(student) {
       setError(err.message);
       return;
     }
-    if (!isLast) await sleep(WRITE_SEPARATION_MS);
+    if (isLast) break;
+    await sleep(WRITE_SEPARATION_MS);
   }
 }
 
