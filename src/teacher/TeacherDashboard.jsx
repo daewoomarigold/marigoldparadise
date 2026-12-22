@@ -31,7 +31,7 @@
 
 import { useRef, useState } from 'react';
 import './teacher.css';
-import { newStudentProgress, meterFraction, findTamaName, allBabiesAndToddlers, visitedEarlyStageIds, POINTS_PER_GROWTH } from '../game/growth.js';
+import { newStudentProgress, meterFraction, findTamaName, allBabiesAndToddlers, allSecrets, visitedEarlyStageIds, POINTS_PER_GROWTH } from '../game/growth.js';
 import { spriteUrl } from '../game/spriteData.js';
 import { playAddPoint } from '../sound.js';
 import { useAuth } from '../auth/useAuth.js';
@@ -39,6 +39,8 @@ import { useClassroomStore } from '../data/useClassroomStore.js';
 import LoginScreen from '../auth/LoginScreen.jsx';
 import SeatingMap from './SeatingMap.jsx';
 import { DEFAULT_ROOM_LAYOUT } from './seating.js';
+
+const SECRET_IDS = new Set(allSecrets().map((t) => t.tamaId));
 
 // Seats vs grid is a per-device preference (the iPad at the front of the
 // room may want seats while a laptop at home wants the grid), so it lives
@@ -779,13 +781,26 @@ function GrowthStatus({ student, onSetDisplayTama }) {
               ))}
           </optgroup>
         )}
-        {growth.tamadex.length > 0 && (
+        {growth.tamadex.some((id) => !SECRET_IDS.has(id)) && (
           <optgroup label="Adults">
-            {growth.tamadex.map((tamaId) => (
-              <option key={tamaId} value={tamaId}>
-                {findTamaName(tamaId) ?? `#${tamaId}`}
-              </option>
-            ))}
+            {growth.tamadex
+              .filter((id) => !SECRET_IDS.has(id))
+              .map((tamaId) => (
+                <option key={tamaId} value={tamaId}>
+                  {findTamaName(tamaId) ?? `#${tamaId}`}
+                </option>
+              ))}
+          </optgroup>
+        )}
+        {growth.tamadex.some((id) => SECRET_IDS.has(id)) && (
+          <optgroup label="Secrets">
+            {growth.tamadex
+              .filter((id) => SECRET_IDS.has(id))
+              .map((tamaId) => (
+                <option key={tamaId} value={tamaId}>
+                  {findTamaName(tamaId) ?? `#${tamaId}`}
+                </option>
+              ))}
           </optgroup>
         )}
       </select>

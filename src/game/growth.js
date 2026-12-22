@@ -3,7 +3,8 @@
 //   Egg -> Baby --(random 1 of 3)--> Toddler --(random 1 of 4)--> Teen
 //        --(random 1 of 4, no dupes)--> Adult -> (new cycle) Egg -> ...
 // plus the no-dupes/closing rules (teen lines close once fully collected,
-// biomes close + award a secret once all 4 of their teen lines are closed).
+// biomes close once all 4 of their teen lines are closed, and the student's
+// NEXT cycle then grows into that biome's secret — see advanceGrowth).
 //
 // Egg isn't in GAME_DESIGN.md's growth-chart notation (which starts at
 // Baby) but sprite data for it exists (tamaAtlas.json's separate `egg`
@@ -115,6 +116,13 @@ export function allAdults() {
   return adults;
 }
 
+// The 3 biome secrets (one per toddler), in biome order — a separate
+// tamadex section from allAdults' numbered grid. Gated the same way:
+// a secret is in growth.tamadex once the student has actually raised it.
+export function allSecrets() {
+  return chart.toddlers.map((t) => ({ tamaId: t.secret.tamaId, name: t.secret.name, toddlerId: t.tamaId }));
+}
+
 // The one baby species + all 3 toddlers (one per biome) — every early-stage
 // form a student can pick as their field display tama, PROVIDED they've
 // actually reached it at least once — see visitedEarlyStageIds below,
@@ -168,7 +176,8 @@ export function newStudentProgress() {
     tamadex: [], // adult + secret tamaIds this student has completed
     closedTeens: [], // teen tamaIds fully collected (can't roll again)
     closedBiomes: [], // toddler tamaIds fully collected (can't roll again)
-    unlockedSecrets: [], // secret tamaIds unlocked
+    unlockedSecrets: [], // secret tamaIds actually raised (also in tamadex)
+    pendingSecrets: [], // secret tamaIds earned (biome closed) but not raised yet — the next cycle grows into one
     visitedEarlyStages: [], // baby/toddler tamaIds ever reached — see visitedEarlyStageIds
     growthConsumedPts: 0, // how much of lifetimePts has already been spent on growth steps
   };
@@ -193,9 +202,18 @@ function startBaby() {
 // inconsistent (e.g. a 4th adult logged but the teen not yet marked closed).
 // Landing on baby/toddler also records it into visitedEarlyStages, unlocking
 // it as a display-tama choice from here on (see visitedEarlyStageIds).
+//
+// Secrets: closing a biome only EARNS its secret (pendingSecrets). The
+// student's next cycle is then a "secret cycle" — egg and baby as normal,
+// then the baby is forced into the closed biome's toddler and a teen from
+// its line (a lead-up only — closed rules don't apply, nothing new is
+// collected), and the teen grows into the secret instead of an adult.
+// currentTama.secretId carries that through the toddler/teen steps. Only
+// raising it adds the secret to tamadex/unlockedSecrets.
 export function advanceGrowth(progress) {
-  const { stage } = progress.currentTama;
+  const { stage, secretId } = progress.currentTama;
   const visitedEarlyStages = progress.visitedEarlyStages ?? []; // old saved data may predate this field
+  const pendingSecrets = progress.pendingSecrets ?? []; // ditto
 
   if (stage === 'adult') {
     // Completed — this life is done and stays in tamadex; a new cycle
@@ -209,6 +227,22 @@ export function advanceGrowth(progress) {
   }
 
   if (stage === 'baby') {
+    if (pendingSecrets.length > 0) {
+      const secretTamaId = pendingSecrets[0];
+      const toddler = chart.toddlers.find((t) => t.secret.tamaId === secretTamaId);
+      return {
+        ...progress,
+        currentTama: {
+          stage: 'toddler',
+          tamaId: toddler.tamaId,
+          name: toddler.name,
+          toddlerId: toddler.tamaId,
+          teenId: null,
+          secretId: secretTamaId,
+        },
+        visitedEarlyStages: withVisited(visitedEarlyStages, toddler.tamaId),
+      };
+    }
     const available = chart.toddlers.filter((t) => !progress.closedBiomes.includes(t.tamaId));
     if (available.length === 0) return progress; // every biome closed (endgame) — nothing left to roll
     const toddler = pick(available);
@@ -221,7 +255,9 @@ export function advanceGrowth(progress) {
 
   if (stage === 'toddler') {
     const toddler = findToddler(progress.currentTama.toddlerId);
-    const available = toddler.teens.filter((t) => !progress.closedTeens.includes(t.tamaId));
+    // A secret cycle's biome is closed by definition, so every teen is
+    // "closed" — any of them will do as the lead-up.
+    const available = secretId != null ? toddler.teens : toddler.teens.filter((t) => !progress.closedTeens.includes(t.tamaId));
     // available should never be empty here — a toddler only offers itself
     // for rolling (in the baby step above) while it still has open teens —
     // but fall back to a fresh cycle rather than crash if data is ever
@@ -236,12 +272,25 @@ export function advanceGrowth(progress) {
         name: teen.name,
         toddlerId: progress.currentTama.toddlerId,
         teenId: teen.tamaId,
+        ...(secretId != null && { secretId }),
       },
     };
   }
 
   if (stage === 'teen') {
     const { toddlerId, teenId } = progress.currentTama;
+
+    if (secretId != null) {
+      const toddler = findToddler(toddlerId);
+      return {
+        ...progress,
+        currentTama: { stage: 'adult', tamaId: secretId, name: toddler.secret.name, toddlerId, teenId },
+        tamadex: progress.tamadex.includes(secretId) ? progress.tamadex : [...progress.tamadex, secretId],
+        unlockedSecrets: progress.unlockedSecrets.includes(secretId) ? progress.unlockedSecrets : [...progress.unlockedSecrets, secretId],
+        pendingSecrets: pendingSecrets.filter((id) => id !== secretId),
+      };
+    }
+
     const teen = findTeen(toddlerId, teenId);
     const available = teen.adults.filter((a) => !progress.tamadex.includes(a.tamaId));
     if (available.length === 0) return progress; // shouldn't happen — teen would already be closed
@@ -258,15 +307,15 @@ export function advanceGrowth(progress) {
     if (teenNowComplete && !next.closedTeens.includes(teenId)) {
       next = { ...next, closedTeens: [...next.closedTeens, teenId] };
 
-      // Biome closes once all 4 of its teen lines are closed — awards the secret.
+      // Biome closes once all 4 of its teen lines are closed — earns the
+      // secret, which the next cycle grows into (see the secret-cycle note above).
       const toddler = findToddler(toddlerId);
       const biomeNowComplete = toddler.teens.every((t) => next.closedTeens.includes(t.tamaId));
       if (biomeNowComplete && !next.closedBiomes.includes(toddlerId)) {
         next = {
           ...next,
           closedBiomes: [...next.closedBiomes, toddlerId],
-          unlockedSecrets: [...next.unlockedSecrets, toddler.secret.tamaId],
-          tamadex: [...next.tamadex, toddler.secret.tamaId],
+          pendingSecrets: [...pendingSecrets, toddler.secret.tamaId],
         };
       }
     }

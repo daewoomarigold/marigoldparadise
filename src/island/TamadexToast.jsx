@@ -2,10 +2,11 @@
 // (Tamadex / Gotchi Shop / My Bag) next to whichever one's content is
 // active.
 //
-// Tamadex tab: a numbered grid of all 48 regular adults (no secrets, per
-// the request that added this: "a numerical list of all adult tamas"),
-// plus a small row of the early-stage forms (the 1 baby + 3 toddlers —
-// see growth.js's allBabiesAndToddlers) above it. Both sections gate the
+// Tamadex tab: a numbered grid of all 48 regular adults, plus a small row
+// of the early-stage forms (the 1 baby + 3 toddlers — see growth.js's
+// allBabiesAndToddlers) above it and a row of the 3 biome secrets (see
+// allSecrets) below it — kept out of the numbered grid since that was
+// asked for as "a numerical list of all adult tamas". All sections gate the
 // same way: collected adults (growth.tamadex) / reached early stages
 // (growth.js's visitedEarlyStageIds) show in normal color; anything not
 // yet reached shows the same sprite silhouetted black via a CSS filter,
@@ -69,7 +70,7 @@
 // turns out to be wanted.
 
 import { useRef, useState } from 'react';
-import { allAdults, allBabiesAndToddlers, findTamaName, resolveDisplayTama, visitedEarlyStageIds } from '../game/growth.js';
+import { allAdults, allBabiesAndToddlers, allSecrets, findTamaName, resolveDisplayTama, visitedEarlyStageIds } from '../game/growth.js';
 import { ACCESSORIES, ACCESSORY_PRICE, accessorySpriteFile, findAccessory } from '../game/accessories.js';
 import { FRAME_COLORS, FRAME_COLOR_PRICE, findFrameColor } from '../game/frameColors.js';
 import { BACKGROUNDS, BACKGROUND_CATEGORIES, BACKGROUND_PRICE, backgroundImageUrl, findBackground } from '../game/backgrounds.js';
@@ -209,12 +210,14 @@ function TamadexTab({ student, onSelectDisplay }) {
   const collected = new Set(student.growth.tamadex);
   const visitedEarly = visitedEarlyStageIds(student);
   const collectedCount = adults.filter((a) => collected.has(a.tamaId)).length;
+  const secrets = allSecrets();
+  const secretCount = secrets.filter((t) => collected.has(t.tamaId)).length;
   const currentDisplayTamaId = resolveDisplayTama(student).tamaId;
 
   return (
     <div>
       <div style={countStyle}>
-        {collectedCount}/{adults.length} adults collected
+        {collectedCount}/{adults.length} adults · {secretCount}/{secrets.length} secrets collected
       </div>
       <div style={sectionLabelStyle}>Baby &amp; toddler forms</div>
       <div style={{ ...gridStyle, marginBottom: 14 }}>
@@ -264,6 +267,31 @@ function TamadexTab({ student, onSelectDisplay }) {
               </div>
               <div style={{ filter: got ? 'none' : 'brightness(0)', opacity: got ? 1 : 0.6 }}>
                 <TamaComposite tamaId={a.tamaId} variant="mini" frames={{ body: 0, eyes: 0, mouth: 0 }} scale={CELL_SCALE} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ ...sectionLabelStyle, marginTop: 14 }}>Secret characters</div>
+      <div style={gridStyle}>
+        {secrets.map((t) => {
+          const got = collected.has(t.tamaId);
+          const isDisplayed = got && t.tamaId === currentDisplayTamaId;
+          return (
+            <div
+              key={t.tamaId}
+              role={got ? 'button' : undefined}
+              style={{
+                ...cellStyle,
+                ...(isDisplayed ? cellSelectedStyle : null),
+                cursor: got ? 'pointer' : 'default',
+              }}
+              title={got ? t.name : '???'}
+              onClick={got ? () => onSelectDisplay(t.tamaId) : undefined}
+            >
+              <div style={numStyle}>{isDisplayed && <span style={starStyle}>★</span>}</div>
+              <div style={{ filter: got ? 'none' : 'brightness(0)', opacity: got ? 1 : 0.6 }}>
+                <TamaComposite tamaId={t.tamaId} variant="mini" frames={{ body: 0, eyes: 0, mouth: 0 }} scale={CELL_SCALE} />
               </div>
             </div>
           );
